@@ -14,18 +14,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
 import io.element.android.features.enterprise.api.SessionEnterpriseService
+import io.element.android.features.preferences.impl.R
+import io.element.android.features.preferences.impl.tasks.ReconnectUseCase
 import io.element.android.features.rageshake.api.RageshakeFeatureAvailability
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
+import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarMessageAsState
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.indicator.api.IndicatorService
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.verification.SessionVerificationService
+import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @Inject
 class PreferencesAccountPresenter(
@@ -36,9 +42,11 @@ class PreferencesAccountPresenter(
     private val rageshakeFeatureAvailability: RageshakeFeatureAvailability,
     private val featureFlagService: FeatureFlagService,
     private val sessionEnterpriseService: SessionEnterpriseService,
+    private val reconnectUseCase: ReconnectUseCase,
 ) : Presenter<PreferencesAccountState> {
     @Composable
     override fun present(): PreferencesAccountState {
+        val coroutineScope = rememberCoroutineScope()
         val matrixUser = matrixClient.userProfile.collectAsState()
         // Note: no need to force a refresh of the profile here, PreferencesRootPresenter, which embeds this presenter, already does it.
         val showLinkNewDevice by remember {
@@ -68,8 +76,29 @@ class PreferencesAccountPresenter(
                 }
         }
 
+        var isSwitchingHomeserver by remember { mutableStateOf(false) }
+
+        fun handleEvent(event: PreferencesAccountEvent) {
+            when (event) {
+                is PreferencesAccountEvent.SwitchHomeserver -> {
+                    if (isSwitchingHomeserver) return
+                    isSwitchingHomeserver = true
+                    coroutineScope.launch {
+                        reconnectUseCase(matrixClient.sessionId, event.homeserverUrl)
+                            .onFailure { failure ->
+                                Timber.e(failure, "Failed to switch the homeserver")
+                                snackbarDispatcher.post(SnackbarMessage(R.string.screen_account_server_switch_error))
+                                isSwitchingHomeserver = false
+                            }
+                    }
+                }
+            }
+        }
+
         return PreferencesAccountState(
             myUser = matrixUser.value,
+            homeserverUrl = matrixClient.homeserverUrl,
+            isSwitchingHomeserver = isSwitchingHomeserver,
             showSecureBackup = !canVerifyUserSession,
             showSecureBackupBadge = showSecureBackupIndicator,
             accountManagementUrl = accountManagementUrl,
@@ -77,6 +106,7 @@ class PreferencesAccountPresenter(
             showLinkNewDevice = showLinkNewDevice,
             canDeactivateAccount = canDeactivateAccount,
             snackbarMessage = snackbarMessage,
+            eventSink = ::handleEvent,
         )
     }
 }

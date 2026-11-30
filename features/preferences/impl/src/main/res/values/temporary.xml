@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="screen_account_server_address">Server address</string>
+  <string name="screen_account_server_address_placeholder">https://matrix.example.org</string>
+  <string name="screen_account_server_address_validation_error">Enter a full URL, including the http:// or https:// scheme.</string>
+  <string name="screen_account_server_switch_error">Could not switch server. Check the address and try again.</string>
+  <string name="screen_account_server_switch_progress">Reconnecting…</string>
+</resources>

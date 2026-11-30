@@ -9,14 +9,20 @@ package io.element.android.features.preferences.impl.account
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
+import io.element.android.features.preferences.impl.normalizedServerAddress
+import io.element.android.libraries.designsystem.components.ProgressDialog
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.components.preferences.PreferenceCategory
+import io.element.android.libraries.designsystem.components.preferences.PreferenceTextField
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
@@ -60,6 +66,9 @@ fun PreferencesAccountView(
             onDeactivateClick = onDeactivateClick,
         )
     }
+    if (state.isSwitchingHomeserver) {
+        ProgressDialog(text = stringResource(R.string.screen_account_server_switch_progress))
+    }
 }
 
 @Composable
@@ -87,6 +96,23 @@ private fun ManageAccountSection(
                 onClick = onLinkNewDeviceClick,
             )
         }
+        PreferenceTextField(
+            headline = stringResource(R.string.screen_account_server_address),
+            value = state.homeserverUrl,
+            placeholder = stringResource(R.string.screen_account_server_address_placeholder),
+            supportingText = stringResource(R.string.screen_account_server_address_placeholder),
+            onChange = { newValue ->
+                normalizedServerAddress(newValue)?.let { serverAddress ->
+                    state.eventSink(PreferencesAccountEvent.SwitchHomeserver(serverAddress))
+                }
+            },
+            validation = { normalizedServerAddress(it) != null },
+            onValidationErrorMessage = stringResource(R.string.screen_account_server_address_validation_error),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                imeAction = ImeAction.Done,
+            ),
+        )
     }
 }
 

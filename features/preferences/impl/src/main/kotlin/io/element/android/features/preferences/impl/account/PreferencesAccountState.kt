@@ -12,6 +12,8 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 
 data class PreferencesAccountState(
     val myUser: MatrixUser,
+    val homeserverUrl: String,
+    val isSwitchingHomeserver: Boolean,
     val showSecureBackup: Boolean,
     val showSecureBackupBadge: Boolean,
     val accountManagementUrl: String?,
@@ -19,4 +21,5 @@ data class PreferencesAccountState(
     val showLinkNewDevice: Boolean,
     val canDeactivateAccount: Boolean,
     val snackbarMessage: SnackbarMessage?,
+    val eventSink: (PreferencesAccountEvent) -> Unit,
 )

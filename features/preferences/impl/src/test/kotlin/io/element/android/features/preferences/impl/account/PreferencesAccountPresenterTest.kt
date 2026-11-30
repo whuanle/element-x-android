@@ -10,6 +10,7 @@ package io.element.android.features.preferences.impl.account
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
+import io.element.android.features.preferences.impl.tasks.ReconnectUseCase
 import io.element.android.features.rageshake.api.RageshakeFeatureAvailability
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -17,9 +18,11 @@ import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
 import io.element.android.libraries.indicator.api.IndicatorService
 import io.element.android.libraries.indicator.test.FakeIndicatorService
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.oauth.AccountManagementAction
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.test.AN_AVATAR_URL
+import io.element.android.libraries.matrix.test.A_HOMESERVER_URL
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_USER_NAME
 import io.element.android.libraries.matrix.test.FakeMatrixClient
@@ -155,6 +158,30 @@ class PreferencesAccountPresenterTest {
         }
     }
 
+    @Test
+    fun `present - switching the homeserver calls the reconnect use case`() = runTest {
+        val reconnectUseCase = FakeReconnectUseCase()
+        createPreferencesAccountPresenter(
+            matrixClient = FakeMatrixClient(
+                sessionId = A_SESSION_ID,
+                canDeactivateAccountResult = { false },
+                accountManagementUrlResult = { Result.success(null) },
+            ),
+            reconnectUseCase = reconnectUseCase,
+        ).test {
+            val initialState = awaitItem()
+            assertThat(initialState.homeserverUrl).isEqualTo(A_HOMESERVER_URL)
+            assertThat(initialState.isSwitchingHomeserver).isFalse()
+
+            initialState.eventSink(PreferencesAccountEvent.SwitchHomeserver("https://other.example.org"))
+
+            consumeItemsUntilPredicate { it.isSwitchingHomeserver }
+            assertThat(reconnectUseCase.lastSessionId).isEqualTo(A_SESSION_ID)
+            assertThat(reconnectUseCase.lastHomeserverUrl).isEqualTo("https://other.example.org")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createPreferencesAccountPresenter(
         matrixClient: FakeMatrixClient = FakeMatrixClient(),
         sessionVerificationService: FakeSessionVerificationService = FakeSessionVerificationService(),
@@ -162,6 +189,7 @@ class PreferencesAccountPresenterTest {
         indicatorService: IndicatorService = FakeIndicatorService(),
         featureFlagService: FeatureFlagService = FakeFeatureFlagService(),
         sessionEnterpriseService: SessionEnterpriseService = FakeSessionEnterpriseService(),
+        reconnectUseCase: ReconnectUseCase = FakeReconnectUseCase(),
     ) = PreferencesAccountPresenter(
         matrixClient = matrixClient,
         sessionVerificationService = sessionVerificationService,
@@ -170,5 +198,19 @@ class PreferencesAccountPresenterTest {
         rageshakeFeatureAvailability = rageshakeFeatureAvailability,
         featureFlagService = featureFlagService,
         sessionEnterpriseService = sessionEnterpriseService,
+        reconnectUseCase = reconnectUseCase,
     )
+
+    private class FakeReconnectUseCase(
+        private val result: (SessionId, String) -> Result<Unit> = { _, _ -> Result.success(Unit) },
+    ) : ReconnectUseCase {
+        var lastSessionId: SessionId? = null
+        var lastHomeserverUrl: String? = null
+
+        override suspend fun invoke(sessionId: SessionId, homeserverUrl: String): Result<Unit> {
+            lastSessionId = sessionId
+            lastHomeserverUrl = homeserverUrl
+            return result(sessionId, homeserverUrl)
+        }
+    }
 }

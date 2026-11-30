@@ -43,11 +43,15 @@ open class PreferencesAccountStatePreviewParam : PreviewParameterProvider<Prefer
                 showLinkNewDevice = true,
                 canDeactivateAccount = true,
             ),
+            // Reconnecting to another server address
+            aPreferencesAccountState(isSwitchingHomeserver = true),
         )
 }
 
 fun aPreferencesAccountState(
     myUser: MatrixUser = aMatrixUser(),
+    homeserverUrl: String = "https://matrix.example.org",
+    isSwitchingHomeserver: Boolean = false,
     showSecureBackup: Boolean = false,
     showSecureBackupBadge: Boolean = false,
     accountManagementUrl: String? = null,
@@ -55,8 +59,11 @@ fun aPreferencesAccountState(
     showLinkNewDevice: Boolean = false,
     canDeactivateAccount: Boolean = false,
     snackbarMessage: SnackbarMessage? = null,
+    eventSink: (PreferencesAccountEvent) -> Unit = {},
 ) = PreferencesAccountState(
     myUser = myUser,
+    homeserverUrl = homeserverUrl,
+    isSwitchingHomeserver = isSwitchingHomeserver,
     showSecureBackup = showSecureBackup,
     showSecureBackupBadge = showSecureBackupBadge,
     accountManagementUrl = accountManagementUrl,
@@ -64,4 +71,5 @@ fun aPreferencesAccountState(
     showLinkNewDevice = showLinkNewDevice,
     canDeactivateAccount = canDeactivateAccount,
     snackbarMessage = snackbarMessage,
+    eventSink = eventSink,
 )
